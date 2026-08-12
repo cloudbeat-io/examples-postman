@@ -1,0 +1,124 @@
+{
+	"info": {
+		"_postman_id": "8f6d6b41-8b0a-4e9b-9b1a-2b7f0e9a2c3d",
+		"name": "Custom JS Login Example",
+		"description": "Demonstrates a login flow implemented entirely with custom JavaScript in a request's Test script, rather than Postman's built-in Auth tab: the \"Login\" request extracts an auth token from the response body and stores it as a collection variable, which subsequent requests then read to authenticate themselves. Uses https://reqres.in, a public mock API commonly used for this exact tutorial pattern (note it does not actually enforce the Authorization header - the point here is the custom JS token-handling pattern, not real server-side auth).",
+		"schema": "https://schema.getpostman.com/json/collection/v2.0.0/collection.json",
+		"_exporter_id": "13717304"
+	},
+	"item": [
+		{
+			"name": "Login",
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"exec": [
+							"pm.test(\"login succeeded\", function () {",
+							"    pm.response.to.have.status(200);",
+							"});",
+							"",
+							"const jsonResponse = pm.response.json();",
+							"",
+							"pm.test(\"response contains an auth token\", function () {",
+							"    pm.expect(jsonResponse).to.have.property('token');",
+							"});",
+							"",
+							"// custom JS \"login\": pull the token out of the response and stash it",
+							"// as a collection variable so later requests can authenticate with it",
+							"pm.collectionVariables.set('authToken', jsonResponse.token);"
+						],
+						"type": "text/javascript",
+						"packages": {}
+					}
+				}
+			],
+			"request": {
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n    \"email\": \"eve.holt@reqres.in\",\n    \"password\": \"cityslicker\"\n}"
+				},
+				"url": "https://reqres.in/api/login",
+				"description": "Logs in against reqres.in's mock login endpoint. The Test script (not the Auth tab) is what implements the \"login\" here - it reads the token out of the JSON response and saves it as the `authToken` collection variable for the next request to use."
+			},
+			"response": []
+		},
+		{
+			"name": "Get Authenticated User",
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"exec": [
+							"pm.test(\"response is ok\", function () {",
+							"    pm.response.to.have.status(200);",
+							"});",
+							"",
+							"pm.test(\"request was sent with the token from the custom JS login step\", function () {",
+							"    const authHeader = pm.request.headers.get('Authorization');",
+							"    pm.expect(authHeader).to.eql(`Bearer ${pm.collectionVariables.get('authToken')}`);",
+							"});"
+						],
+						"type": "text/javascript",
+						"packages": {}
+					}
+				}
+			],
+			"request": {
+				"method": "GET",
+				"header": [
+					{
+						"key": "Authorization",
+						"value": "Bearer {{authToken}}"
+					}
+				],
+				"url": "https://reqres.in/api/users/2",
+				"description": "Uses the `authToken` collection variable set by the \"Login\" request's custom JS. Run \"Login\" first (or run the whole collection/folder top to bottom) so the variable is populated."
+			},
+			"response": []
+		},
+		{
+			"name": "Test Script Throws an Error",
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"exec": [
+							"pm.test(\"response is ok\", function () {",
+							"    pm.response.to.have.status(200);",
+							"});",
+							"",
+							"// intentionally buggy custom JS - calling something that doesn't exist,",
+							"// to see how a real runtime error/exception in a user's own test script",
+							"// (as opposed to a failed pm.test assertion) gets reported",
+							"const parsed = pm.response.json();",
+							"parsed.nonExistentMethodOnPurpose();"
+						],
+						"type": "text/javascript",
+						"packages": {}
+					}
+				}
+			],
+			"request": {
+				"method": "GET",
+				"header": [],
+				"url": "https://reqres.in/api/users/2",
+				"description": "Test script throws a genuine JS runtime error (TypeError from calling a method that doesn't exist) instead of failing a pm.test assertion."
+			},
+			"response": []
+		}
+	],
+	"variable": [
+		{
+			"key": "authToken",
+			"value": ""
+		}
+	]
+}
